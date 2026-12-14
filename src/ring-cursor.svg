@@ -10,6 +10,5 @@
     </radialGradient>
   </defs>
   <circle cx="16" cy="16" r="16" fill="url(#glow)"/>
-  <circle cx="16" cy="16" r="8" fill="none" stroke="#15192d" stroke-opacity=".32" stroke-width="3.2"/>
   <circle cx="16" cy="16" r="8" fill="none" stroke="white" stroke-width="1.6"/>
 </svg>
