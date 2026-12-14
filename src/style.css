@@ -432,11 +432,19 @@ kbd {font:400 .92em var(--font-mono);width:2.8em;text-align:right;border-left:1p
   .mobile[data-mode="3"] #tiltButton {font-size:9px;padding-inline:11px}
 }
 
-/* Native cursor keeps the ring centered on the click even at low render rates. */
+#ringCursor {
+  display:none;
+  position:fixed;
+  top:-16px;left:-16px;
+  width:32px;height:32px;
+  background:url('./ring-cursor.svg') center / contain no-repeat;
+  mix-blend-mode:screen;
+  pointer-events:none;
+  z-index:100;
+}
 @media (hover:hover) and (pointer:fine) and (forced-colors:none) {
-  body:not(.mobile), body:not(.mobile) :is(#scene, button, select, input, label) {
-    cursor: url('./ring-cursor.svg') 16 16, auto;
-  }
+  body.ring-active, body.ring-active * {cursor:none!important}
+  .ring-active #ringCursor {display:block}
 }
 
 @media(prefers-reduced-motion:reduce) {

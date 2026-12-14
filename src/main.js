@@ -2630,6 +2630,27 @@ function setPointerNormalized(clientX, clientY) {
   state.mouseY = -((clientY / window.innerHeight) * 2 - 1);
 }
 
+// Draw above the scene so the OS cannot add a shadow to the white ring.
+if (!mobile) {
+  const ring = document.createElement('span');
+  ring.id = 'ringCursor';
+  ring.setAttribute('aria-hidden', 'true');
+  document.body.append(ring);
+  const hideRing = () => document.body.classList.remove('ring-active');
+  const moveRing = e => {
+    if (e.pointerType !== 'mouse') return hideRing();
+    ring.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+    if (!document.body.classList.contains('ring-active')) document.body.classList.add('ring-active');
+  };
+  window.addEventListener('pointermove', moveRing, true);
+  window.addEventListener('pointerdown', moveRing, true);
+  document.documentElement.addEventListener('pointerenter', moveRing);
+  document.documentElement.addEventListener('pointerleave', hideRing);
+  window.addEventListener('pointercancel', hideRing);
+  window.addEventListener('blur', hideRing);
+  document.addEventListener('visibilitychange', hideRing);
+}
+
 window.addEventListener('pointermove', e => {
   if (!mobile || e.pointerType === 'mouse') setPointerNormalized(e.clientX, e.clientY);
 });
