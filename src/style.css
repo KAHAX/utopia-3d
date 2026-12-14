@@ -432,6 +432,13 @@ kbd {font:400 .92em var(--font-mono);width:2.8em;text-align:right;border-left:1p
   .mobile[data-mode="3"] #tiltButton {font-size:9px;padding-inline:11px}
 }
 
+/* Native cursor keeps the ring centered on the click even at low render rates. */
+@media (hover:hover) and (pointer:fine) and (forced-colors:none) {
+  body:not(.mobile), body:not(.mobile) :is(#scene, button, select, input, label) {
+    cursor: url('./ring-cursor.svg') 16 16, auto;
+  }
+}
+
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition-duration:0s!important;animation:none!important}
 }
