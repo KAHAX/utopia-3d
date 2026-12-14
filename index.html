@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>UOPIA-BANANA · Interactive Portrait</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body data-mode="1">
+    <canvas id="scene" aria-label="Interactive character portrait"></canvas>
+    <div class="editorial-ui">
+      <nav aria-label="Choose an ensemble" class="themes">
+        <button class="outfit-btn theme-1 active" data-outfit="1" type="button"
+          aria-keyshortcuts="1" aria-pressed="true">
+          <span class="identity">
+            <svg viewBox="0 0 32 32" class="crest" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85">
+              <path d="M30 4H18C10 4 8 10 4 13.5H19M11 8.75H24"/>
+              <path transform="rotate(180 16 16)" d="M30 4H18C10 4 8 10 4 13.5H19M11 8.75H24"/>
+            </svg>
+            <span class="number">01</span><span class="link-line"></span><span>Cybernetic</span>
+          </span>
+          <span class="theme-name">Seraph</span>
+          <span class="signature"><i></i></span>
+          <span class="description">Pearl armor &amp; wings</span>
+        </button>
+        <button class="outfit-btn theme-2" data-outfit="2" type="button"
+          aria-keyshortcuts="2" aria-pressed="false">
+          <span class="identity">
+            <svg viewBox="0 0 64 44" class="crest" aria-hidden="true"><g stroke="currentColor" stroke-width="1.65" fill="none" stroke-linejoin="round">
+<path transform="rotate(0 32 22)" d="M32 22V1m-6 5 6 5 6-5m-11 6 5 4 5-4M32 22l-6-10"/><path transform="rotate(60 32 22)" d="M32 22V1m-6 5 6 5 6-5m-11 6 5 4 5-4M32 22l-6-10"/><path transform="rotate(120 32 22)" d="M32 22V1m-6 5 6 5 6-5m-11 6 5 4 5-4M32 22l-6-10"/><path transform="rotate(180 32 22)" d="M32 22V1m-6 5 6 5 6-5m-11 6 5 4 5-4M32 22l-6-10"/><path transform="rotate(240 32 22)" d="M32 22V1m-6 5 6 5 6-5m-11 6 5 4 5-4M32 22l-6-10"/><path transform="rotate(300 32 22)" d="M32 22V1m-6 5 6 5 6-5m-11 6 5 4 5-4M32 22l-6-10"/></g><path fill="currentColor" d="m32 15 6 7-6 7-6-7z"/></svg>
+            <span class="number">02</span><span class="link-line"></span><span>Winter solstice</span>
+          </span>
+          <span class="theme-name">Christmas</span>
+          <span class="signature"><i></i></span>
+          <span class="description">Scarlet knit &amp; snowfall</span>
+        </button>
+        <button class="outfit-btn theme-3" data-outfit="3" type="button"
+          aria-keyshortcuts="3" aria-pressed="false">
+          <span class="identity">
+            <svg viewBox="0 0 64 44" class="crest" aria-hidden="true"><g fill="currentColor"><path id="fox" fill-rule="evenodd" d="M32 13 24 11 12 2l1 14Q5 25 23 34l9 8v-7l-4-10-5-9zm-17 8q7 0 12 8-8 1-12-8zm0-13 6 6-5 2z"/><use href="#fox" transform="translate(64) scale(-1 1)"/><path d="M32 6l4 6-4 14-4-14zM6 13l4 4-3 7-2-4zm52 0-4 4 3 7 2-4z"/></g></svg>
+            <span class="number">03</span><span class="link-line"></span><span>Porcelain</span>
+          </span>
+          <span class="theme-name">Kitsune</span>
+          <span class="signature"><i></i></span>
+          <span class="description">The spirit of the fox</span>
+        </button>
+        <button class="outfit-btn theme-4" data-outfit="4" type="button"
+          aria-keyshortcuts="4" aria-pressed="false">
+          <span class="identity">
+            <svg viewBox="0 0 64 44" class="crest" aria-hidden="true"><g stroke="currentColor" stroke-width="1.6" fill="none"><path id="petal" d="M32 34Q18 20 32 3q14 17 0 31ZM31 34Q13 33 14 12q5 2 9 7M31 35Q13 40 4 23l11 2"/><use href="#petal" transform="translate(64) scale(-1 1)"/></g><path fill="currentColor" d="M32 13q-6 9 0 17 6-8 0-17m0 23 3 3-3 4-3-4z"/></svg>
+            <span class="number">04</span><span class="link-line"></span><span>Bai Yao</span>
+          </span>
+          <span class="theme-name seal" lang="zh-CN" role="img" aria-label="白药"></span>
+        </button>
+      </nav>
+
+      <aside class="instrument" aria-label="Live eye tracking">
+        <svg id="gazeMark" viewBox="0 0 100 52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.1">
+          <defs>
+            <linearGradient id="lash" x1="0%" x2="100%">
+              <stop stop-color="currentColor" stop-opacity="0"/>
+              <stop offset=".5" stop-color="currentColor" stop-opacity=".72"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+            </linearGradient>
+            <clipPath id="eyelids"><path/></clipPath>
+          </defs>
+          <path class="lid"/>
+          <path class="lid" opacity=".72"/>
+          <path class="lid" stroke="url(#lash)"/>
+          <path class="lid" stroke="url(#lash)"/>
+          <g clip-path="url(#eyelids)"><g class="iris">
+            <circle r="12" stroke="var(--accent)"/>
+            <circle r="8.4" opacity=".45" stroke-dasharray="0.8 2.5"/>
+            <circle r="4.3" fill="currentColor" stroke="none"/>
+            <circle cx="4" cy="-4" r="1.55" fill="var(--accent)" stroke="none"/>
+          </g></g>
+        </svg>
+        <div class="angle"><span id="teleGazeDeg">00.0</span><span class="degree">°</span></div>
+      </aside>
+
+      <aside class="tools" aria-label="Interface controls">
+        <button id="toggleHud" type="button" aria-controls="hud" aria-expanded="false" aria-keyshortcuts="F11">
+          <svg viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 12h11m5 0h2M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.3"/><circle cx="16.5" cy="12" r="2.3"/><circle cx="10.5" cy="18" r="2.3"/></svg>
+          Calibrate <kbd>F11</kbd>
+        </button>
+        <button id="hideUi" type="button" aria-keyshortcuts="H">
+          <svg viewBox="0 0 24 24"><path d="M3 3l18 18M9 5.6q7-2 13 6.4l-3.4 3.9M5.5 8Q3 10 2 12q5.3 8.4 13.6 6M9 10a3 3 0 004 4"/></svg>
+          Hide UI <kbd>H</kbd>
+        </button>
+      </aside>
+      <div class="motion-entry mobile-only">
+        <button id="tiltButton" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true">
+            <rect x="7" y="3" width="10" height="18" rx="2.3" transform="rotate(18 12 12)"/>
+            <path d="M3.5 15a9 9 0 0 1 2-9M20.5 9a9 9 0 0 1-2 9M9.8 17.4l1.4.45"/>
+          </svg>
+          <span>Enable tilt</span>
+        </button>
+        <div id="tiltFeedback" role="status"></div>
+      </div>
+      <footer class="creator-mark"><span>UTOPIA</span></footer>
+      <div id="notice" role="status"></div>
+    </div>
+    <button id="restoreUi" type="button" aria-label="Show interface" title="Show UI (H)">
+      <svg viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+
+    <div id="hud" class="hud collapsed" lang="zh-CN">
+      <div class="hud-header">
+        <span class="hud-title">校准面板</span>
+        <span id="valOutfit" class="hud-mode-tag">01 炽天使</span>
+        <button type="button" class="close" id="closeHud" aria-label="关闭面板"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
+      </div>
+      <div id="hudBody" class="hud-body">
+        <div class="mobile-only motion-settings">
+          <div><button type="button" id="tiltToggle">开启体感</button><button type="button" id="tiltCenter" disabled>重新居中</button></div>
+          <p id="tiltHint" role="status"></p>
+          <p>轻转手机控制视线，也可单指拖动。快速左右滑动换装，双指缩放，双击画面隐藏或显示界面。</p>
+        </div>
+        <div class="hud-row quality-row">
+          <label for="ctrlQuality">画质</label>
+          <select id="ctrlQuality"><option value="auto">自动</option></select>
+          <span id="valQuality"></span>
+        </div>
+        <div class="hud-row">
+          <label for="ctrlGaze">视线跟随强度 <span id="valGaze">1.00</span></label>
+          <input id="ctrlGaze" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlHead">头部跟随强度 <span id="valHead">0.24</span></label>
+          <input id="ctrlHead" type="range" min="0" max="0.6" step="0.01" value="0.24" />
+        </div>
+        <div class="hud-row standard-motion">
+          <label for="ctrlHairPhys">头发摆动 <span id="valHairPhys">1.00</span></label>
+          <input id="ctrlHairPhys" type="range" min="0" max="2.0" step="0.05" value="1.0" />
+        </div>
+        <div class="hud-row gufeng-motion-control">
+          <label for="gufeng-hair">头发摆动 <span id="value-hair">1.40</span></label>
+          <input id="gufeng-hair" data-motion="hair" type="range" min="0" max="2" step="0.05" value="1.40" />
+        </div>
+        <div class="hud-row gufeng-motion-control">
+          <label for="gufeng-ornament">发饰摆动 <span id="value-ornament">1.75</span></label>
+          <input id="gufeng-ornament" data-motion="ornament" type="range" min="0" max="2" step="0.05" value="1.75" />
+        </div>
+        <div class="hud-row gufeng-motion-control">
+          <label for="gufeng-earring">耳坠摆动 <span id="value-earring">1.40</span></label>
+          <input id="gufeng-earring" data-motion="earring" type="range" min="0" max="2" step="0.05" value="1.40" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlTipFade">发梢渐隐 <span id="valTipFade">1.50</span></label>
+          <input id="ctrlTipFade" type="range" min="0" max="3.0" step="0.05" value="1.5" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlAtmos">氛围浮尘 <span id="valAtmos">1.00</span></label>
+          <input id="ctrlAtmos" type="range" min="0" max="2.0" step="0.05" value="1.0" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlRetro">复古颗粒 <span id="valRetro">0.60</span></label>
+          <input id="ctrlRetro" type="range" min="0" max="1.5" step="0.05" value="0.60" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlZoom">镜头缩放 <span id="valZoom">1.00</span></label>
+          <input id="ctrlZoom" type="range" min="0.4" max="2.4" step="0.02" value="1.0" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlRadius">角膜反射强度 <span id="valRadius">0.50</span></label>
+          <input id="ctrlRadius" type="range" min="0.1" max="2.2" step="0.05" value="0.5" />
+        </div>
+        <div class="hud-row">
+          <label for="ctrlCamY">镜头垂直位置 <span id="valCamY">0.00</span></label>
+          <input id="ctrlCamY" type="range" min="-0.5" max="0.5" step="0.01" value="0.0" />
+        </div>
+        <div class="hud-row checkbox-row">
+          <label><input id="ctrlDebugMask" type="checkbox" /> 显示角膜线框</label>
+        </div>
+        <div class="hud-row checkbox-row" style="display:none">
+          <label><input id="ctrlPickEye" type="checkbox" /> 校准眼球</label>
+        </div>
+        <div id="hudInfo" class="hud-info">正在初始化引擎…</div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
