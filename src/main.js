@@ -90,19 +90,18 @@ const camera = new THREE.PerspectiveCamera(
 );
 const baseCamZ = 2.38;
 const baseCamY = mobile ? .11 : .02;
-// Give the four titles breathing room on narrower screens, independent of user zoom.
-function framePortrait(winter = 0) {
+// Frame by viewport only. Theme transitions must preserve the user's view.
+function framePortrait() {
   if (mobile) {
     // Fit by height so the hem reaches the lower edge even on tall phones.
     // A shared projection keeps the face fixed throughout outfit changes.
     camera.zoom = camera.aspect < 1 ? .59 : .61;
   } else {
-    const fit = Math.min(1, 1.045 * camera.aspect, 0.565 + 0.218 * camera.aspect);
-    camera.zoom = THREE.MathUtils.lerp(fit, Math.min(fit, .852), winter);
+    camera.zoom = Math.min(1, 1.045 * camera.aspect, 0.565 + 0.218 * camera.aspect);
   }
   camera.updateProjectionMatrix();
 }
-framePortrait(0);
+framePortrait();
 camera.position.set(0, baseCamY, baseCamZ);
 camera.lookAt(0, baseCamY, 0);
 
@@ -2875,7 +2874,7 @@ function updateQuality(now) {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     camera.aspect = w / h;
-    framePortrait(outfitState.christmas.uniform.value);
+    framePortrait();
     quality.reset();
     applyQuality();
   }
@@ -3024,7 +3023,6 @@ function animate(now = performance.now()) {
       }
       if (group === outfitState.christmas) {
         atmosUniforms.uChristmasBg.value = eased;
-        if (!mobile) framePortrait(eased);
         // Gently warm up the rim & bounce lights during Christmas mode so the character melts into the festive candlelight!
         rimLight.color.setRGB(1.0, 0.894 - eased * 0.14, 0.768 - eased * 0.32);
         rimLight.intensity = 1.45 + eased * 0.45;
