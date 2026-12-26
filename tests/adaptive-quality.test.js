@@ -47,6 +47,30 @@ test('failed upgrade incurs a cooldown, manual choice stays fixed', () => {
   assert.equal(run(20, 3), 2);
 });
 
+test('severe desktop pressure skips slow tiers and normal resolution returns first', () => {
+  const { quality, run } = simulation(3);
+  assert.equal(run(14,2),0);
+  assert.equal(run(23,3),0);
+  assert.equal(quality.reducedBuffer,true);
+  assert.equal(run(60,2),0);
+  assert.equal(quality.reducedBuffer,true);
+  assert.equal(run(60,3),0);
+  assert.equal(quality.reducedBuffer,false);
+  assert.equal(run(60,4),1);
+});
+
+test('manual desktop quality keeps both resolution and coverage under heavy load', () => {
+  const { quality, run } = simulation(0);
+  run(12,3);
+  assert.equal(quality.reducedBuffer,true);
+  quality.select('0');
+  assert.equal(run(12,8),0);
+  assert.equal(quality.reducedBuffer,false);
+  quality.select('3');
+  assert.equal(run(12,8),3);
+  assert.equal(quality.reducedBuffer,false);
+});
+
 test('startup hints and framebuffer budgets work across different displays', () => {
   assert.equal(initialLevel({}, 2000000), 3);
   assert.equal(initialLevel({ deviceMemory: 4 }, 2000000), 1);

@@ -194,16 +194,30 @@ function installHair(source, frame, motion, state, makeHair, time, tipControl, m
   const coverage = new Float32Array(pos.count);
   const ids = new Uint16Array(pos.count * 4);
   const weights = new Float32Array(pos.count * 4);
+  // Two fringe weights and up to two neighbours from each of three chains.
+  // Reuse a small accumulator. The root can be shared by multiple chains.
+  const joints = new Uint16Array(8);
+  const amounts = new Float64Array(8);
+  let count = 0, rootIndex = -1;
+  function add(id, weight) {
+    if (weight <= 0) return;
+    if (id === 0) {
+      if (rootIndex !== -1) {
+        amounts[rootIndex] += weight;
+        return;
+      }
+      rootIndex = count;
+    }
+    joints[count] = id;
+    amounts[count++] = weight;
+  }
   for (let i = 0; i < pos.count; i++) {
     tips[i] = geometry.attributes.color.getX(i);
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const front = THREE.MathUtils.smoothstep(z, -0.12, 0.11);
     const left = THREE.MathUtils.smoothstep(x, -0.075, 0.075);
-    const regions = [front * left, front * (1 - left), 1 - front];
-    const influences = new Map();
-    function add(id, value) {
-      if (value > 0) influences.set(id, (influences.get(id) || 0) + value);
-    }
+    count = 0;
+    rootIndex = -1;
     coverage[i] = rearCoverage(x, y, z);
     const smooth = THREE.MathUtils.smoothstep;
     const central = 1 - smooth(Math.abs(x), 0.11, 0.18);
@@ -212,21 +226,40 @@ function installHair(source, frame, motion, state, makeHair, time, tipControl, m
     const shortWeight = Math.min(1, bang + temple);
     add(fringe[1], bang);
     add(fringe[x < 0 ? 0 : 2], temple);
-    regions.forEach((region, c) => {
+    for (let c=0; c<3; c++) {
+      const region = c === 2 ? 1-front : front * (c ? 1-left : left);
+      if (region <= 0) continue;
       const amount = region * (1 - shortWeight);
       const s = THREE.MathUtils.clamp((starts[c].y - y) / spacing, 0, 4);
       const level = Math.floor(s), t = s - level;
       add(level ? chains[c][level - 1] : 0, amount * (1 - t));
       if (level < 4) add(chains[c][level], amount * t);
-    });
-    const sorted = [...influences].sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const total = sorted.reduce((sum, pair) => sum + pair[1], 0);
-    sorted.forEach(([id, weight], j) => { ids[i * 4 + j] = id; weights[i * 4 + j] = weight / total; });
+    }
+    // Stable descending order keeps precisely the same tie break as the
+    // artist's skinning. No per-vertex Map, arrays or sorting callbacks.
+    for (let j = 1; j < count; j++) {
+      const weight = amounts[j], id = joints[j];
+      let k = j;
+      while (k > 0 && amounts[k-1] < weight) {
+        amounts[k] = amounts[k-1];
+        joints[k] = joints[k-1];
+        k--;
+      }
+      amounts[k] = weight;
+      joints[k] = id;
+    }
+    const top = Math.min(count,4);
+    let total = 0;
+    for (let j=0; j<top; j++) total += amounts[j];
+    for (let j=0; j<top; j++) {
+      ids[i*4+j] = joints[j];
+      weights[i*4+j] = amounts[j]/total;
+    }
   }
-  geometry.setAttribute('rearVisibility', new THREE.Float32BufferAttribute(coverage, 1));
-  geometry.setAttribute('gufengTip', new THREE.Float32BufferAttribute(tips, 1));
-  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ids, 4));
-  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+  geometry.setAttribute('rearVisibility', new THREE.BufferAttribute(coverage, 1));
+  geometry.setAttribute('gufengTip', new THREE.BufferAttribute(tips, 1));
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(ids, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
   const skeleton = new THREE.Skeleton(bones);
   frame.updateWorldMatrix(true, true);
   skeleton.calculateInverses();

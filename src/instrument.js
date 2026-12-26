@@ -6,14 +6,21 @@ export function createInstrument(eye) {
   const angle = document.getElementById('teleGazeDeg');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let last = -1;
+  let lastX = NaN, lastY = NaN, lastClosure = NaN;
   return function draw(time, x, y, deg, blink) {
     if (document.body.classList.contains('ui-hidden')) return;
     if (Math.floor(time * 10) !== Math.floor(last * 10)) {
-      angle.textContent = deg.toFixed(1).padStart(4, '0');
+      const value = deg.toFixed(1).padStart(4, '0');
+      if (angle.textContent !== value) angle.textContent = value;
     }
     last = time;
     const dx = x * 19, dy = -y * 8;
     const closed = reduceMotion.matches ? 0 : Math.min(1, blink / .62);
+    // Do not invalidate the six SVG paths for subpixel sensor noise.
+    if (Math.abs(dx-lastX)<.03 && Math.abs(dy-lastY)<.03 && Math.abs(closed-lastClosure)<.001) return;
+    lastX = dx;
+    lastY = dy;
+    lastClosure = closed;
     const high = 4 + dy * .68 + 30 * closed;
     const low = 47 + dy * .68 - 13 * closed;
     const left = 33 + dx * .85, right = 67 + dx * .85;

@@ -99,6 +99,21 @@ export class AdaptiveQuality {
     }
     if (!this.auto) return true;
 
+    // Integrated graphics can run out of fill rate even at the bottom
+    // desktop tier. Keep the DOM, pointer and camera in CSS pixels, and
+    // restore the normal buffer before attempting the next quality tier.
+    if (this.level === 0 && !this.tiers[0].eco) {
+      if (fps < 27) this.reducedBuffer = true;
+      if (this.reducedBuffer) {
+        this.bufferRecovery = actual >= 52 ? this.bufferRecovery + 1 : 0;
+        if (this.bufferRecovery < 4) {
+          this.fast = actual >= 56 ? this.fast + 1 : 0;
+          return true;
+        }
+        this.reducedBuffer = false;
+        this.bufferRecovery = 0;
+      }
+    }
     // Keep a stable 30 fps on the existing mobile low tier. Only enter
     // battery saver under sustained pressure, or immediately at 5–15 fps.
     const hasEco = this.tiers[0].eco;
@@ -109,7 +124,9 @@ export class AdaptiveQuality {
       this.penalty = now - this.lastUpgrade < 6000 ? Math.min(60000, this.penalty * 2 + 12000) : 0;
       this.retryAfter = now + this.penalty;
       this.lastUpgrade = -Infinity;
-      this.level = hasEco && fps < 18 ? 0 : this.level - 1;
+      // At slideshow speeds avoid spending several more seconds walking
+      // through every tier. The regular downgrade still moves one at a time.
+      this.level = fps < 18 ? 0 : this.level - 1;
     } else if (this.level < this.tiers.length - 1 && this.fast >= 7 && now >= this.retryAfter) {
       this.lastUpgrade = now;
       this.level++;

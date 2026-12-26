@@ -447,7 +447,34 @@ kbd {font:400 .92em var(--font-mono);width:2.8em;text-align:right;border-left:1p
   .ring-active #ringCursor {display:block}
 }
 
+/* Match the existing utility rail. The small-screen icon keeps its action label. */
+#toggleStyle svg {overflow:visible}
+#toggleStyle[aria-busy] svg {animation:shading 1.2s linear infinite}
+@keyframes shading {to {transform:rotate(360deg)}}
+#toggleStyle .facet {transform-origin:12px 12px;opacity:.8;transition:transform .42s var(--ease)}
+.cel-active #toggleStyle .facet {transform:rotate(180deg)}
+.cel-active #toggleStyle {color:var(--accent)}
+.cel-active .tools {opacity:.82}
+.cel-active .tools:is(:focus-within,:hover) {opacity:1}
+.cel-active[data-mode="1"] {--accent:#a5f3ff}
+.cel-active[data-mode="2"] {--accent:#fff0be}
+.cel-active[data-mode="3"] {--accent:#ffd599}
+.cel-active[data-mode="4"] {--accent:#fff1c9}
+.cel-active .editorial-ui {
+  background:linear-gradient(90deg,#0b092e4f,transparent 30% 70%,#0b092e4f);
+  --text-glow:0 1px 6px #0d093d5c
+}
+@media(max-aspect-ratio:1/1), (max-width:680px) {
+  .cel-active .editorial-ui {background:linear-gradient(#100c3757,transparent 24% 70%,#160c4166)}
+  #toggleStyle::after {content:"CEL";font:500 9px/1 var(--font-mono);letter-spacing:.11em}
+  .cel-active #toggleStyle::after {content:"3D"}
+}
+.mobile #toggleStyle {flex-direction:column;gap:3px}
+.mobile #toggleStyle::after {content:"CEL";font:500 9px/1 var(--font-mono);letter-spacing:.11em}
+.mobile.cel-active #toggleStyle::after {content:"3D"}
+
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition-duration:0s!important;animation:none!important}
+  #toggleStyle[aria-busy] svg {animation:none}
 }
 

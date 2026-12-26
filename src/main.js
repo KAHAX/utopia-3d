@@ -1,3 +1,5 @@
+import { createStyleSwitch } from './cel-style.js';
+import { bindCurl, CurlMotion } from './curl-motion.js';
 import { fitPowder, injectPowder, powderMask, crownRepair } from './winter-powder.js';
 import {createInstrument} from './instrument.js';
 import { AdaptiveQuality, initialLevel, pixelRatioFor, profiles as desktopProfiles, mobileProfiles } from './adaptive-quality.js';
@@ -77,7 +79,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.autoUpdate = !mobile;
+// A shadow belongs to the pose, not to the selected surface shader.
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -1310,7 +1313,7 @@ function prepareKitsune() {
   kitsuneLoad = loadKitsune(loader, mobile).then(maps => {
     installKitsune(maps, rig, restHeadFrame, outfitState.fox, studioEnvMap, atmosUniforms.uTime);
     mobileDetail?.registerJewelry(outfitState.fox.meshes);
-    if (requestedOutfit === 3) setOutfitMode(3);
+    if (requestedOutfit === 3) return setOutfitMode(3);
   }).catch(error => {
     kitsuneLoad = null;
     console.error('Kitsune ensemble could not load', error);
@@ -1346,7 +1349,7 @@ function prepareGufeng() {
     installGufeng(outfit, rig, restHeadFrame, outfitState.gufeng, createCyclesHairMaterial, studioEnvMap, atmosUniforms.uTime, gufengTipUniform, {weave, relief});
     mobileDetail?.registerJewelry(outfitState.gufeng.meshes);
     gufengReady = true;
-    if (requestedOutfit === 4) setOutfitMode(4);
+    if (requestedOutfit === 4) return setOutfitMode(4);
   }).catch(error => {
     gufengLoad = null;
     console.error('Gufeng outfit could not load', error);
@@ -1355,22 +1358,74 @@ function prepareGufeng() {
   });
 }
 
+function lookReady(m) {
+  if (m === 3) return !!outfitState.fox.motion;
+  if (m === 4) return gufengReady;
+  return true;
+}
+
+function loadLook(m) {
+  if (m === 3) {
+    prepareKitsune();
+    return kitsuneLoad;
+  }
+  if (m === 4) {
+    prepareGufeng();
+    return gufengLoad;
+  }
+}
+
+// Touch screens, data saver and slow connections load new outfits only
+// when selected, never on a synthetic pointerenter or focus event.
+function preloadLooks() {
+  const net = navigator.connection;
+  return !mobile && !net?.saveData && !/2g|3g/.test(net?.effectiveType);
+}
+const idleSlot = () => new Promise(resolve => {
+  requestAnimationFrame(() => {
+    if (window.requestIdleCallback) window.requestIdleCallback(resolve,{timeout:1000});
+    else setTimeout(resolve,64);
+  });
+});
+async function warmPortrait() {
+  if (!styleSwitch.canPrepare || mobileDetail?.eco) return;
+  await idleSlot();
+  await styleSwitch.prepare();
+  if (!preloadLooks()) return;
+  // Re-evaluate priority between jobs. In particular, if the user switches
+  // to cel while the first coat loads, prepare cel outfits next.
+  const pending = [2,3,4].flatMap(mode => [{mode,cel:false},{mode,cel:true}]);
+  while (pending.length) {
+    await idleSlot();
+    const preferred = job => job.cel === styleSwitch.requested;
+    const next = pending.find(job => preferred(job) && job.mode === requestedOutfit)
+      || pending.find(preferred) || pending[0];
+    pending.splice(pending.indexOf(next),1);
+    await loadLook(next.mode);
+    if (!lookReady(next.mode)) continue;
+    await idleSlot();
+    await styleSwitch.prepareOutfit(next.mode,next.cel);
+  }
+}
+
 function setOutfitMode(mode) {
   const m = Number(mode);
   if (![1, 2, 3, 4].includes(m)) return;
   requestedOutfit = m;
+  if (!restHeadFrame) return;
   notice.textContent = '';
-  if (m === 3 && !outfitState.fox.motion) {
-    if (valOutfit) valOutfit.textContent = '03 · 加载中';
-    notice.textContent = 'Loading Kitsune…';
-    prepareKitsune();
-    return;
-  }
-  if (m === 4 && !gufengReady) {
-    if (valOutfit) valOutfit.textContent = '04 · 加载中';
-    notice.textContent = 'Loading Bai Yao…';
-    prepareGufeng();
-    return;
+  const ready = lookReady(m);
+  const waiting = ready ? styleSwitch.prepareOutfit(m) : loadLook(m);
+  if (waiting) {
+    const title = ['','Seraph','Christmas','Kitsune','Bai Yao'][m];
+    notice.textContent = 'Loading ' + title + '…';
+    if (valOutfit) valOutfit.textContent = '0' + m + ' · 加载中';
+    // The asset loaders re-enter this function on completion. Shader-only
+    // waits must recheck both the last selected look and the render style.
+    if (!ready) return waiting;
+    return waiting.then(() => {
+      if (requestedOutfit === m) return setOutfitMode(m);
+    });
   }
   // An entering layer grows from the center, the departing one retreats
   // to the edges. Keep their sides on reversal so the same front rolls back.
@@ -1954,7 +2009,7 @@ const gufengTipUniform = { value: ctrlTipFade.valueAsNumber };
 // 5D. AAA Two-Pass Cycles-Matched Silky Pearl Hair Shader
 //     Pass 1 ('core'): Solid opaque depth core (zero sorting bugs, zero noise!)
 //     Pass 2 ('blend'): Feather-soft smooth alpha-blended hair tips (Cycles-grade wispy bangs!)
-const mobileHairFills = [];
+const hairFills = [];
 const singleLayerHair = { value: 0 };
 function createCyclesHairMaterial(oldMap, hasColorAttr, colorItemSize, passMode = 'core', fadeScale = null) {
   const isBlendPass = passMode === 'blend';
@@ -1972,9 +2027,9 @@ function createCyclesHairMaterial(oldMap, hasColorAttr, colorItemSize, passMode 
     depthTest: true,
   });
 
-  if (mobile && isBlendPass) {
-    hairMat.visible = !profiles[quality.level].singleLayer;
-    mobileHairFills.push(hairMat);
+  if (isBlendPass) {
+    hairMat.visible = !singleLayerHair.value;
+    hairFills.push(hairMat);
   }
   if (hasColorAttr) {
     hairMat.defines = hairMat.defines || {};
@@ -1983,7 +2038,7 @@ function createCyclesHairMaterial(oldMap, hasColorAttr, colorItemSize, passMode 
   }
 
   hairMat.onBeforeCompile = (shader) => {
-    if (mobile) shader.uniforms.uSingleLayerHair = singleLayerHair;
+    shader.uniforms.uSingleLayerHair = singleLayerHair;
     if (fadeScale !== null) {
       shader.uniforms.uHairHemTime = atmosUniforms.uTime;
       shader.vertexShader = shader.vertexShader
@@ -2053,9 +2108,9 @@ function createCyclesHairMaterial(oldMap, hasColorAttr, colorItemSize, passMode 
         float ndvEdge = clamp(dot(Nedge, Vedge), 0.0, 1.0);
         float silSoft = smoothstep(0.02, 0.24, ndvEdge);
         float combAlpha = tipAlpha * mix(silSoft, 1.0, 0.18);
-        ${mobile ? `// Replace some coverage of the omitted translucent pass.
+        // Replace some coverage of the omitted translucent pass.
         float coverage = tipAlpha * mix(.82, 1., silSoft);
-        combAlpha = mix(combAlpha, coverage * (1.65 - .65 * coverage), uSingleLayerHair);` : ''}
+        combAlpha = mix(combAlpha, coverage * (1.65 - .65 * coverage), uSingleLayerHair);
         if (combAlpha < 0.995) {
           float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (combAlpha <= 0.0 || ign > combAlpha) discard;
@@ -2066,7 +2121,7 @@ function createCyclesHairMaterial(oldMap, hasColorAttr, colorItemSize, passMode 
         '#include <common>',
         `#include <common>
         uniform float uTipFade;
-        ${mobile ? 'uniform float uSingleLayerHair;' : ''}
+        uniform float uSingleLayerHair;
         uniform float uFadeScale;
         varying vec3 vHairData;
         varying vec3 vHairLocalPos;
@@ -2154,7 +2209,11 @@ function initHairSpringBones(rootObj, headBone) {
     }
   });
 
+  const curl = ['01', '02', '03'].map(suffix =>
+    hairBones.find(bone => bone.name === 'Hair_Ahoge_' + suffix));
+  rig.curl = curl.every(Boolean) ? new CurlMotion(headBone, curl) : null;
   for (const bone of hairBones) {
+    if (rig.curl && curl.includes(bone)) continue;
     const isHat = bone.name.startsWith('Hat_');
     let childBone = null;
     for (const c of bone.children) {
@@ -2214,7 +2273,8 @@ function initHairSpringBones(rootObj, headBone) {
   }
 }
 
-function stepHairSpringPhysics(dt, timeSec) {
+function stepHairSpringPhysics(dt, timeSec, curlDt) {
+  rig.curl?.step(curlDt, state.hairPhysics);
   outfitState.gufeng.motion?.update(dt, state.gufengStrength, outfitState.gufeng.current > 0.004, mobileDetail?.eco);
   if (mobile) {
     rig.mobileHair.step(dt, state.headRotY, state.headRotX,
@@ -2313,10 +2373,38 @@ dracoLoader.setDecoderPath('/draco/');
 const loader = new GLTFLoader();
 loader.setDRACOLoader(dracoLoader);
 
+// V18 Blender edit. Each level of detail has its own sparse bind-pose positions.
+// Load alongside the rig, without touching indices, UVs, skinning or spring settings.
+const shortHairSculpt = new THREE.FileLoader()
+  .setResponseType('arraybuffer')
+  .loadAsync(modelDir + 'short-hair-v18.bin')
+  .catch(error => {
+    console.warn('Using original short hair', error);
+    return null;
+  });
+
+function applyHairSculpt(geometry, buffer) {
+  if (!buffer) return;
+  const position = geometry.attributes.position;
+  const [vertexCount, edits] = new Uint32Array(buffer, 0, 2);
+  if (position.count !== vertexCount || buffer.byteLength !== 8 + edits * 16) {
+    console.warn('Short hair geometry does not match the sculpt');
+    return;
+  }
+  const records = new Float32Array(buffer, 8);
+  for (let i = 0; i < records.length; i += 4) {
+    position.setXYZ(records[i], records[i + 1], records[i + 2], records[i + 3]);
+  }
+  position.needsUpdate = true;
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+}
+
 loader.load(
   modelDir + 'character_hair_rig.glb?v=' + (mobile ? 'mobile-3' : 'fold-loom-2'),
   async (gltf) => {
     if (mobileDetail) await mobileDetail.register(gltf);
+    const sculpt = await shortHairSculpt;
     const model = gltf.scene;
     scene.add(model);
     rig.root = model;
@@ -2415,6 +2503,8 @@ loader.load(
           obj.receiveShadow = true;
           obj.material = createAAACyberClipMaterial(obj.material);
         } else if (name.includes('fe37b486')) {
+          applyHairSculpt(obj.geometry, sculpt);
+          if (sculpt && obj.isSkinnedMesh) bindCurl(obj);
           // AAA Two-Pass Silky Pearl Hair (ONLY the actual hair mesh!):
           obj.castShadow = true;
           obj.receiveShadow = false;
@@ -2569,11 +2659,15 @@ loader.load(
       const ear = /Earring|Torus/.test(obj.name);
       (ear ? outfitState.originalEarrings : outfitState.originalHeadwear).push(obj);
       obj.userData.restShadow = obj.castShadow;
-      useOutfitSweep(obj.material, ear ? outfitState.earringReveal : outfitState.originalReveal, atmosUniforms.uTime, false, 'original-' + obj.name);
+      // The sweep varies by uniform. Identical left and right accessories
+      // can reuse the same program. Keep both hair coverage passes distinct.
+      const pass = obj.name.includes('fe37b486') ? (obj.material.transparent ? 'tips' : 'core') : 'hardware';
+      useOutfitSweep(obj.material, ear ? outfitState.earringReveal : outfitState.originalReveal, atmosUniforms.uTime, false, 'original-' + pass);
     });
     if (mobile && requestedOutfit < 3) notice.textContent = '';
-    if (requestedOutfit === 3) prepareKitsune();
-    if (requestedOutfit === 4) prepareGufeng();
+    styleSwitch.capture();
+    if (requestedOutfit !== 1) setOutfitMode(requestedOutfit);
+    warmPortrait().catch(error => console.warn('Outfit warmup skipped',error));
 
     hudInfo.textContent =
       `渲染引擎已就绪\n` +
@@ -2666,6 +2760,14 @@ window.addEventListener('wheel', (e) => {
   setZoom(state.zoom - e.deltaY * 0.0008);
 }, { passive: true });
 
+const styleSwitch = createStyleSwitch({
+  renderer, scene, camera, rig, composer, mobile, backdrop: backdropMesh,
+  outfits: outfitLayers, eyes: outfitEyes,
+  atmosphere: [sunbeams, dust, snow, moonLights.points, springDrift.points],
+  contact: applyLidContact, resetSamples: () => quality.reset(),
+  button: document.getElementById('toggleStyle'),
+});
+
 const restore = document.getElementById('restoreUi');
 let revealTimer;
 function showToggle() {
@@ -2694,6 +2796,8 @@ window.addEventListener('keydown', (e) => {
     setUiHidden(false);
     toggleCalibrationDrawer();
   } else if (e.repeat) return;
+  else if (e.key.toLowerCase() === 'c' && !e.isComposing &&
+      !e.target.closest?.('input, select, textarea, [contenteditable]')) styleSwitch.toggle();
   else if (e.key.toLowerCase() === 'h') setUiHidden(!switchUi.inert);
   else if (e.key === 'Escape') {
     if (switchUi.inert) setUiHidden(false);
@@ -2703,6 +2807,14 @@ window.addEventListener('keydown', (e) => {
 
 for (const btn of outfitBtns) {
   btn.addEventListener('click', () => setOutfitMode(btn.dataset.outfit));
+  const anticipate = async () => {
+    if (!restHeadFrame || !preloadLooks()) return;
+    const id = Number(btn.dataset.outfit);
+    await loadLook(id);
+    if (lookReady(id)) styleSwitch.prepareOutfit(id);
+  };
+  btn.addEventListener('pointerenter',anticipate);
+  btn.addEventListener('focus',anticipate);
 }
 toggleHudBtn.addEventListener('click', toggleCalibrationDrawer);
 document.getElementById('closeHud').addEventListener('click', toggleCalibrationDrawer);
@@ -2841,7 +2953,7 @@ function applyQuality() {
     renderer.shadowMap.enabled = !profile.eco;
   }
   // Release the HDR targets when drawing directly to the canvas.
-  if (profile.eco) composer.setSize(1, 1);
+  if (profile.eco || styleSwitch.onlyInk) composer.setSize(1, 1);
   else composer.setSize(canvas.width, canvas.height);
   cinemaCRTPass.uniforms.uResolution.value.set(w, h);
   particleRatio.value = ratio;
@@ -2858,11 +2970,9 @@ function applyQuality() {
     shadow.map = null;
     shadow.mapSize.setScalar(shadowSize);
   }
-  if (mobile) {
-    renderer.shadowMap.needsUpdate = !profile.eco;
-    singleLayerHair.value = profile.singleLayer ? 1 : 0;
-    for (const material of mobileHairFills) material.visible = !profile.singleLayer;
-  }
+  renderer.shadowMap.needsUpdate = !profile.eco;
+  singleLayerHair.value = profile.singleLayer || reducedBuffer ? 1 : 0;
+  for (const material of hairFills) material.visible = !singleLayerHair.value;
   furDensity.value = Math.min(mobile ? 5 : 16, 16 / Math.max(1, profile.fur));
   const winter = outfitState.christmas;
   for (const mesh of winter.meshes) {
@@ -2886,6 +2996,7 @@ window.addEventListener('resize', () => { viewportDirty = true; });
 document.addEventListener('visibilitychange', () => {
   quality.reset();
   rig.mobileHair?.reset();
+  rig.curl?.reset();
   nextMobileFrame = 0;
 });
 
@@ -2901,7 +3012,7 @@ function updateQuality(now) {
   }
   // Loading, shader compilation and overlapping outfits aren't representative
   // of sustained performance. Measure the raw rAF interval after settling.
-  if (!restHeadFrame || outfitLayers.some(group => group.current !== group.target)) {
+  if (!restHeadFrame || styleSwitch.changing || outfitLayers.some(group => group.current !== group.target)) {
     quality.reset();
   } else if (quality.sample(now)) {
     showQuality();
@@ -2922,18 +3033,25 @@ let saccadeY = 0;
 let nextMobileFrame = 0;
 let shadowTime = -Infinity, shadowYaw = 0, shadowPitch = 0;
 
-function updateMobileShadows(now, transitioning) {
+function updatePortraitShadows(now, transitioning) {
   const age = now - shadowTime;
   const moved = Math.abs(state.headRotY - shadowYaw) + Math.abs(state.headRotX - shadowPitch);
   // Reuse the depth map while the portrait is nearly still. Refresh on the
   // last frame of a dissolve too, so hidden outfits never leave a shadow.
-  if (renderer.shadowMap.needsUpdate || transitioning || age >= 125 ||
-      (age >= 32 && moved > .008)) {
+  const interval = mobile ? 32 : 15;
+  const idle = mobile ? 125 : 68;
+  if (renderer.shadowMap.needsUpdate || transitioning || age >= idle ||
+      (age >= interval && moved > (mobile ? .008 : .0035))) {
     renderer.shadowMap.needsUpdate = true;
     shadowTime = now;
     shadowYaw = state.headRotY;
     shadowPitch = state.headRotX;
   }
+}
+
+function renderPhoto() {
+  if (mobileDetail?.eco) renderer.render(scene, camera);
+  else composer.render();
 }
 
 function animate(now = performance.now()) {
@@ -3096,23 +3214,20 @@ function animate(now = performance.now()) {
     }
   }
   if (rig.root) {
-    if (mobile) rig.headBone?.updateWorldMatrix(true, false);
-    else rig.root.updateMatrixWorld(true);
+    // Update only the head chain before the springs. The renderer will then
+    // update the whole hierarchy, once, with the new spring rotations.
+    rig.headBone?.updateWorldMatrix(true, false);
     if (restHeadFrame) {
       worldToFace.value.multiplyMatrices(rig.headBone.matrixWorld, restHeadFrame).invert();
       lidClosure.value = rig.headMesh.morphTargetInfluences?.[rig.blinkLIdx] ?? 0;
     }
     outfitState.fox.motion?.(dt, outfitState.fox.uniform.value > 0.004);
-    stepHairSpringPhysics(dt, t);
+    stepHairSpringPhysics(dt, t, elapsed);
   }
 
   drawGaze(t,state.targetX,state.targetY,Math.hypot(eyeYaw,eyePitch)*180/Math.PI,rig.headMesh?.morphTargetInfluences?.[rig.blinkLIdx] ?? 0);
-  if (mobileDetail?.eco) {
-    renderer.render(scene, camera);
-  } else {
-    if (mobile && rig.root) updateMobileShadows(now, transitioning);
-    composer.render();
-  }
+  if (renderer.shadowMap.enabled && rig.root) updatePortraitShadows(now, transitioning);
+  styleSwitch.render(elapsed, profiles[quality.level], renderPhoto);
 }
 
 animate();
